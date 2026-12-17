@@ -1,0 +1,496 @@
+######################################################
+# ESPHome Version >= 2026.XX.XX                      #
+# Truma 4 / 6 (Gas) ESP32-S3-N16R8  + Master         #
+# 100 % havanti/esphome-truma Basis                  #
+# Eigene Web-UI & ESP-NOW Bridge                     #
+# https://github.com/havanti/esphome-truma           #
+######################################################
+
+esphome:
+  name: "truma"
+  friendly_name: "Truma Heizung  16.12.26  23:00"
+  min_version: "2026.6.5"
+  includes:
+    - secrets.h
+    - slave_web_html.h
+    - slave_web_part1.h
+    - slave_web_part2.h
+    - slave_web_part3.h
+    - slave_web_part4.h
+    - truma_bridge.h
+  on_boot:
+    priority: -100
+    then:
+      - delay: 2s
+      - lambda: |-
+          truma_bridge::start_webserver();
+          truma_bridge::init_espnow();
+
+external_components:
+  - source:
+      type: git
+      url: https://github.com/havanti/esphome-truma
+    components: [truma_inetbox, uart]
+    refresh: always
+
+esp32:
+  board: esp32-s3-devkitc-1
+  variant: esp32s3
+  flash_size: 16MB
+  partitions: partitions.csv
+  framework:
+    type: esp-idf
+    version: recommended
+    sdkconfig_options:
+      CONFIG_SPIRAM: "y"
+      CONFIG_SPIRAM_MODE_OCT: "y"
+      CONFIG_SPIRAM_SPEED_80M: "y"
+      CONFIG_SPIRAM_FETCH_INSTRUCTIONS: "y"
+      CONFIG_SPIRAM_RODATA: "y"
+      CONFIG_HTTPD_WS_SUPPORT: "y"
+
+logger:
+  baud_rate: 115200
+  level: DEBUG
+  logs:
+    truma_inetbox: DEBUG
+    uart: INFO
+
+web_server_base:
+
+ota:
+  platform: esphome
+
+api:
+    
+json:
+
+wifi:
+  networks:
+    - ssid: !secret wifi_net1_24g
+      password: !secret wifi_net1_24g_password
+    - ssid: !secret wifi_net2_24g
+      password: !secret wifi_net2_24g_password
+    - ssid: !secret wifi_net3_24g
+      password: !secret wifi_net3_24g_password
+  ap:
+    ssid: !secret truma_ap_ssid
+    password: !secret truma_ap_password
+    ap_timeout: 2min
+  output_power: 17dB
+  power_save_mode: none
+  reboot_timeout: 0s
+  on_connect:
+    - logger.log: "WiFi CONNECTED"
+    - lambda: |-
+        truma_bridge::start_webserver();
+        truma_bridge::init_espnow();
+        truma_bridge::send_telemetry_to_master();
+  on_disconnect:
+    - logger.log: "WiFi DISCONNECTED"
+
+http_request:
+  useragent: esphome
+  timeout: 5s
+
+globals:
+  - id: led_color
+    type: int
+    restore_value: no
+    initial_value: '0'
+  - id: led_ticks
+    type: int
+    restore_value: no
+    initial_value: '0'
+  - id: last_error_code
+    type: int
+    restore_value: no
+    initial_value: '0'
+  - id: error_msg_count
+    type: int
+    restore_value: no
+    initial_value: '0'
+  - id: last_error_msg_time
+    type: uint32_t
+    restore_value: no
+    initial_value: '0'
+
+light:
+  - platform: esp32_rmt_led_strip
+    id: onboard_led
+    pin: GPIO38
+    num_leds: 1
+    chipset: WS2812
+    rgb_order: RGB
+    internal: true
+
+interval:
+  - interval: 250ms
+    then:
+      - lambda: |-
+          truma_bridge::loop_espnow();
+  - interval: 2s
+    then:
+      - lambda: |-
+          if (id(cp_plus_connected).state) { id(led_color) = 1; id(led_ticks) = 5; }
+  - interval: 100ms
+    then:
+      - lambda: |-
+          if (id(led_ticks) > 0) {
+            id(led_ticks) -= 1;
+            auto call = id(onboard_led)->turn_on();
+            if (id(led_color) == 1) call.set_rgb(0.0, 1.0, 0.0);
+            else                    call.set_rgb(0.0, 0.3, 1.0);
+            call.set_brightness(0.15);
+            call.set_transition_length(0);
+            call.perform();
+          } else {
+            auto call = id(onboard_led)->turn_off();
+            call.set_transition_length(0);
+            call.perform();
+          }
+  - interval: 30min
+    then:
+      - if:
+          condition:
+            - switch.is_off: truma_main_switch
+          then:
+            - if:
+                condition:
+                  lambda: 'return (id(current_target_room_temp).state > 0) || (id(current_target_water_temp).state > 0);'
+                then:
+                  - logger.log: "Parkplatz-Schutz: Heizung war aktiv trotz Hauptschalter AUS -> Schalte ab!"
+                  - truma_inetbox.heater.set_target_room_temperature:
+                      temperature: 0
+                  - delay: 300ms
+                  - truma_inetbox.heater.set_target_water_temperature:
+                      temperature: 0
+
+uart:
+  - id: lin_uart_bus
+    tx_pin: 18
+    rx_pin: 8
+    baud_rate: 9600
+    data_bits: 8
+    parity: NONE
+    stop_bits: 2
+
+time:
+  - platform: sntp
+    id: sntp_time
+    timezone: "Europe/Berlin"
+    servers:
+      - "0.pool.ntp.org"
+    on_time_sync:
+      then:
+        - truma_inetbox.clock.set:
+
+truma_inetbox:
+  id: truma_inetbox_id
+  uart_id: lin_uart_bus
+  time_id: sntp_time
+  lin_checksum: VERSION_2
+
+climate:
+  - platform: truma_inetbox
+    name: "Room"
+    id: truma_room_climate
+    type: ROOM
+  - platform: truma_inetbox
+    name: "Water"
+    id: truma_water_climate
+    type: WATER
+
+binary_sensor:
+  - platform: truma_inetbox
+    name: "CP Plus Connected"
+    id: cp_plus_connected
+    type: CP_PLUS_CONNECTED
+  - platform: truma_inetbox
+    name: "Heater Has Error"
+    id: heater_has_error
+    type: HEATER_HAS_ERROR
+  - platform: truma_inetbox
+    name: "Gasbetrieb aktiv"
+    id: heater_gas_sensor
+    type: HEATER_GAS
+  - platform: truma_inetbox
+    name: "Room Heater Active"
+    id: HEATER_ROOM
+    type: HEATER_ROOM
+  - platform: truma_inetbox
+    name: "Water Heater Active"
+    id: HEATER_WATER
+    type: HEATER_WATER
+  - platform: truma_inetbox
+    name: "Timer Active"
+    id: TIMER_ACTIVE
+    type: TIMER_ACTIVE
+    on_state:
+      - lambda: |-
+          truma_bridge::log_lin_debug("LIN RX", x ? "CP Plus Timer -> AKTIV" : "CP Plus Timer -> AUS");
+          truma_bridge::send_ws_status();
+          truma_bridge::send_telemetry_to_master();
+
+number:
+  - platform: truma_inetbox
+    name: "Target Room Temperature"
+    id: target_room_temp_number
+    type: TARGET_ROOM_TEMPERATURE
+  - platform: truma_inetbox
+    name: "Target Water Temperature"
+    id: target_water_temp_number
+    type: TARGET_WATER_TEMPERATURE
+  - platform: template
+    name: "Nachtabsenkung Temperatur"
+    id: nacht_absenk_temp
+    unit_of_measurement: "°C"
+    min_value: 5
+    max_value: 25
+    step: 1
+    initial_value: 16
+    optimistic: true
+    restore_value: true
+  - platform: template
+    name: "Timer Raumtemperatur"
+    id: timer_room_temperature
+    unit_of_measurement: "°C"
+    min_value: 5
+    max_value: 30
+    step: 1
+    initial_value: 21
+    optimistic: true
+    restore_value: true
+
+sensor:
+  - platform: truma_inetbox
+    name: "Current Room Temperature"
+    id: current_room_temp
+    type: CURRENT_ROOM_TEMPERATURE
+  - platform: truma_inetbox
+    name: "Current Water Temperature"
+    id: current_water_temp
+    type: CURRENT_WATER_TEMPERATURE
+  - platform: truma_inetbox
+    name: "Target Room Temperature Status"
+    id: current_target_room_temp
+    type: TARGET_ROOM_TEMPERATURE
+    on_value:
+      - lambda: |-
+          if (std::isnan(x)) return;
+          char lbuf[64];
+          snprintf(lbuf, sizeof(lbuf), "CP Plus Raum-Soll -> %.1f °C", x);
+          truma_bridge::log_lin_debug("LIN RX", lbuf);
+          truma_bridge::send_ws_status();
+          truma_bridge::send_telemetry_to_master();
+  - platform: truma_inetbox
+    name: "Target Water Temperature Status"
+    id: current_target_water_temp
+    type: TARGET_WATER_TEMPERATURE
+    on_value:
+      - lambda: |-
+          if (std::isnan(x)) return;
+          char lbuf[64];
+          snprintf(lbuf, sizeof(lbuf), "CP Plus Wasser-Soll -> %.0f °C", x);
+          truma_bridge::log_lin_debug("LIN RX", lbuf);
+          truma_bridge::send_ws_status();
+          truma_bridge::send_telemetry_to_master();
+  - platform: truma_inetbox
+    name: "Vent Mode"
+    id: vent_mode_sensor
+    type: VENT_MODE
+    on_value:
+      - lambda: |-
+          truma_bridge::send_ws_status();
+          truma_bridge::send_telemetry_to_master();
+  - platform: truma_inetbox
+    name: "Heating Mode"
+    id: heating_mode_sensor
+    type: HEATING_MODE
+    on_value:
+      - lambda: |-
+          if (std::isnan(x)) return;
+          char lbuf[64];
+          snprintf(lbuf, sizeof(lbuf), "CP Plus Modus -> %.0f", x);
+          truma_bridge::log_lin_debug("LIN RX", lbuf);
+          truma_bridge::send_ws_status();
+          truma_bridge::send_telemetry_to_master();
+  - platform: truma_inetbox
+    name: "Operating Status"
+    id: operating_status
+    type: OPERATING_STATUS
+  - platform: truma_inetbox
+    name: "Heater Error Code"
+    id: truma_error_code
+    type: HEATER_ERROR_CODE
+    on_value:
+      then:
+        - lambda: |-
+            int code = (int)x;
+            if (code == 0) { id(last_error_code) = 0; id(error_msg_count) = 0; id(last_error_msg_time) = 0; return; }
+            if (code != id(last_error_code)) { id(last_error_code) = code; id(error_msg_count) = 0; id(last_error_msg_time) = 0; }
+        - if:
+            condition:
+              lambda: 'return ((int)x > 0) && (id(error_msg_count) < 3 || (millis() - id(last_error_msg_time)) >= 3600000);'
+            then:
+              - lambda: |-
+                  id(error_msg_count) += 1;
+                  id(last_error_msg_time) = millis();
+              - if:
+                  condition:
+                    lambda: 'return ((x >= 42 && x <= 45) || x == 507 || x == 516 || x == 517);'
+                  then:
+                    - http_request.get:
+                        url: !secret url_gasmangel
+              - if:
+                  condition:
+                    lambda: 'return (x == 121 || x == 122 || x == 211 || x == 212);'
+                  then:
+                    - http_request.get:
+                        url: !secret url_brenner
+              - if:
+                  condition:
+                    lambda: 'return (x == 255);'
+                  then:
+                    - http_request.get:
+                        url: !secret url_verbindung
+              - if:
+                  condition:
+                    lambda: |-
+                      int code = (int)x;
+                      bool is_gas = (code >= 42 && code <= 45) || code == 507 || code == 516 || code == 517;
+                      bool is_burner = (code == 121 || code == 122 || code == 211 || code == 212);
+                      return (code > 0 && code != 255 && !is_gas && !is_burner);
+                  then:
+                    - http_request.get:
+                        url: !secret url_allg_fehler
+
+datetime:
+  - platform: template
+    name: "Nachtabsenkung Start"
+    id: nacht_start_zeit
+    type: time
+    initial_value: "22:00:00"
+    optimistic: true
+    restore_value: true
+  - platform: template
+    name: "Nachtabsenkung Ende"
+    id: nacht_ende_zeit
+    type: time
+    initial_value: "08:00:00"
+    optimistic: true
+    restore_value: true
+  - platform: template
+    name: "Timer Start"
+    id: timer_start
+    type: time
+    initial_value: "07:00:00"
+    optimistic: true
+    restore_value: true
+  - platform: template
+    name: "Timer Stopp"
+    id: timer_stop
+    type: time
+    initial_value: "07:45:00"
+    optimistic: true
+    restore_value: true
+
+select:
+  - platform: truma_inetbox
+    name: "Gebläsestufe"
+    id: fan_mode_select
+    type: HEATER_FAN_MODE_COMBI
+  - platform: truma_inetbox
+    name: "Energy Mix"
+    id: energy_mix_select
+    type: HEATER_ENERGY_MIX_GAS
+  - platform: template
+    name: "Timer Heizmodus"
+    id: timer_heating_mode
+    options: ["ECO", "HIGH", "BOOST"]
+    initial_option: "HIGH"
+    optimistic: true
+    restore_value: true
+  - platform: template
+    name: "Timer Wassertemperatur"
+    id: timer_water_temperature
+    options: ["OFF", "ECO", "HIGH", "BOOST"]
+    initial_option: "HIGH"
+    optimistic: true
+    restore_value: true
+
+switch:
+  - platform: template
+    name: "Truma Hauptschalter"
+    id: truma_main_switch
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    turn_off_action:
+      - lambda: 'id(led_color) = 2; id(led_ticks) = 3;'
+      - switch.turn_off: automatische_nachtabsenkung
+      - switch.turn_off: switch_activate_timer
+      - truma_inetbox.heater.set_target_room_temperature:
+          temperature: 0
+      - delay: 300ms
+      - truma_inetbox.heater.set_target_water_temperature:
+          temperature: 0
+  - platform: template
+    name: "Automatische Nachtabsenkung"
+    id: automatische_nachtabsenkung
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+    turn_off_action:
+      - lambda: 'truma_bridge::on_nacht_deactivated();'
+  - platform: template
+    name: "Timer aktivieren"
+    id: switch_activate_timer
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+    turn_off_action:
+      - lambda: 'truma_bridge::on_timer_deactivated();'
+  - platform: template
+    name: "Testbetrieb (ohne CP Plus)"
+    id: test_mode_switch
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+
+script:
+  - id: telegram_sammeltest
+    then:
+      - http_request.get:
+          url: !secret url_truma_ein
+      - delay: 500ms
+      - http_request.get:
+          url: !secret url_allg_fehler
+  - id: send_truma_room_temp
+    parameters:
+      temp: float
+      mode_idx: int
+    then:
+      - lambda: 'id(led_color) = 2; id(led_ticks) = 3;'
+      - truma_inetbox.heater.set_target_room_temperature:
+          temperature: !lambda 'return temp;'
+          heating_mode: !lambda |-
+            if (mode_idx == 3) return truma_inetbox::HeatingMode::HEATING_MODE_BOOST;
+            if (mode_idx == 2) return truma_inetbox::HeatingMode::HEATING_MODE_HIGH;
+            return truma_inetbox::HeatingMode::HEATING_MODE_ECO;
+  - id: send_truma_water_temp
+    parameters:
+      temp: float
+    then:
+      - lambda: 'id(led_color) = 2; id(led_ticks) = 3;'
+      - truma_inetbox.heater.set_target_water_temperature:
+          temperature: !lambda 'return temp;'
+  - id: sync_cp_plus_clock
+    then:
+      - truma_inetbox.clock.set:
+
+
+
+
+
+
+
+          
+
+                          
