@@ -164,87 +164,40 @@ inline void send_espnow_raw(const char* text, bool force_bcast = false) {
 
 
 
-inline void send_manifest_chunks() {
-    if (!espnow_ready || !master_paired) return;
-    char manifest[2600];
-    int total_len = snprintf(manifest, sizeof(manifest),
-        "{\"tag\":\"%s\",\"name\":\"Truma Heizung\",\"rev\":\"%s\",\"hw\":\"ESP32-S3\",\"host\":\"womo-slave-s3.local\","
-        "\"pages\":["
-          "{\"id\":\"heizung\",\"t\":\"HEIZUNG\",\"l\":["
-            "{\"type\":\"sw_row\",\"ids\":[1,2]},"
-            "{\"type\":\"ist_pair\",\"ids\":[0,1],\"l\":\"AKTUELLE IST-TEMPERATUREN\"},"
-            "{\"type\":\"lin_bar\"}"
-          "],\"r\":["
-            "{\"type\":\"main_sw\",\"id\":0},"
-            "{\"type\":\"soll_set\",\"id\":0,\"l\":\"RAUM SOLL-TEMPERATUR\",\"min\":5,\"max\":30,\"step\":0.5},"
-            "{\"type\":\"mode\",\"id\":0,\"l\":\"UMLUFT-GEBLAESE (GASBETRIEB)\",\"opts\":[\"AUS\",\"ECO\",\"HIGH\",\"BOOST\"]}"
-          "]},"
-          "{\"id\":\"wasser\",\"t\":\"WASSER\",\"l\":["
-            "{\"type\":\"ist_single\",\"id\":1,\"l\":\"WASSERTEMPERATUR AKTUELL\"},"
-            "{\"type\":\"note\",\"l\":\"HINWEIS BETRIEBSART\",\"txt\":\"Im Modus BOOST wird das Wasser vorrangig aufgeheizt (Raumheizung pausiert bis zu 40 Min.). Betrieb erfolgt im Gasmodus.\"}"
-          "],\"r\":["
-            "{\"type\":\"mode_grid\",\"id\":1,\"l\":\"WARMWASSER BETRIEBSMODUS\",\"opts\":[\"AUS\",\"ECO (40 °C)\",\"HIGH (60 °C)\",\"BOOST (80 °C)\"]}"
-          "]},"
-          "{\"id\":\"nacht\",\"t\":\"NACHT\",\"l\":["
-            "{\"type\":\"sw_single\",\"id\":3,\"l\":\"AUTOM. NACHTABSENKUNG\",\"btn\":\"NACHTABSENKUNG IST\"},"
-            "{\"type\":\"sched_pair\",\"k1\":\"n_start\",\"l1\":\"START (ABENDS)\",\"k2\":\"n_end\",\"l2\":\"ENDE (MORGENS)\",\"l\":\"STARTZEIT & ENDZEIT\"}"
-          "],\"r\":["
-            "{\"type\":\"sched_temp\",\"kind\":\"n_temp\",\"l\":\"NACHT RAUMTEMPERATUR\",\"min\":5,\"max\":25,\"step\":0.5},"
-            "{\"type\":\"note\",\"l\":\"NACHT-BETRIEBSART (AUTOMATISCH)\",\"txt\":\"GEBLAESE: ECO  |  WASSER: ECO (40 °C)\"},"
-            "{\"type\":\"note\",\"l\":\"ABLAUF & WIEDERHERSTELLUNG\",\"txt\":\"Am Ende oder beim Ausschalten werden vorherige Soll-Temp., Geblaese & Wasser wiederhergestellt.\"}"
-          "]},"
-          "{\"id\":\"timer\",\"t\":\"TIMER\",\"l\":["
-            "{\"type\":\"sw_single\",\"id\":4,\"l\":\"TRUMA - ZEITSCHALTUHR\",\"btn\":\"TIMER IST\"},"
-            "{\"type\":\"sched_pair\",\"k1\":\"t_start\",\"l1\":\"START\",\"k2\":\"t_stop\",\"l2\":\"STOPP\",\"l\":\"STARTZEIT & STOPPZEIT\"}"
-          "],\"r\":["
-            "{\"type\":\"sched_temp\",\"kind\":\"t_temp\",\"l\":\"TIMER RAUMTEMPERATUR\",\"min\":5,\"max\":30,\"step\":0.5},"
-            "{\"type\":\"sched_mode\",\"kind\":\"t_fmode\",\"l\":\"TIMER HEIZMODUS (GEBLAESE)\",\"opts\":[\"ECO\",\"HIGH\",\"BOOST\"]},"
-            "{\"type\":\"sched_mode\",\"kind\":\"t_wmode\",\"l\":\"TIMER WARMWASSER-MODUS\",\"opts\":[\"OFF\",\"ECO\",\"HIGH\",\"BOOST\"]}"
-          "]},"
-          "{\"id\":\"system1\",\"t\":\"SYSTEM 1\",\"l\":["
-            "{\"type\":\"sys1_info\"}"
-          "],\"r\":["
-            "{\"type\":\"sys1_clock\"}"
-          "]},"
-          "{\"id\":\"system2\",\"t\":\"SYSTEM 2\",\"l\":["
-            "{\"type\":\"sys2_comfort\"}"
-          "],\"r\":["
-            "{\"type\":\"sys2_maint\"}"
-          "]},"
-          "{\"id\":\"system3\",\"t\":\"SYSTEM 3\",\"l\":["
-            "{\"type\":\"sys3_net\"}"
-          "],\"r\":["
-            "{\"type\":\"sys3_ota\"}"
-          "]}"
-        "]}",
-        node_tag, SLAVE_REV);
-
-    if (total_len <= 0 || total_len >= (int)sizeof(manifest)) {
-        log_lin_debug("MANIFEST", "FEHLER: Manifest zu gross!");
-        return;
-    }
-
-    const int chunk_sz = 180;
+inline void send_json_chunked(const char* prefix, const char* sub_id, const char* json_str) {
+    if (!espnow_ready || !master_paired || !json_str) return;
+    int total_len = strlen(json_str);
+    const int chunk_sz = 165;
     int total_chunks = (total_len + chunk_sz - 1) / chunk_sz;
 
     for (int idx = 0; idx < total_chunks; idx++) {
         int offset = idx * chunk_sz;
         int len = (total_len - offset > chunk_sz) ? chunk_sz : (total_len - offset);
-        char part[200] = {0};
-        memcpy(part, manifest + offset, len);
+        char part[180] = {0};
+        memcpy(part, json_str + offset, len);
         char pkt[248];
-        snprintf(pkt, sizeof(pkt), "MANIFEST;%s;%d/%d;%s;;", node_tag, idx, total_chunks, part);
+        if (sub_id && strlen(sub_id) > 0) {
+            snprintf(pkt, sizeof(pkt), "%s;%s;%s;%d/%d;%s;;", prefix, node_tag, sub_id, idx, total_chunks, part);
+        } else {
+            snprintf(pkt, sizeof(pkt), "%s;%s;%d/%d;%s;;", prefix, node_tag, idx, total_chunks, part);
+        }
         send_espnow_raw(pkt, false);
-        vTaskDelay(pdMS_TO_TICKS(100));
+        vTaskDelay(pdMS_TO_TICKS(45));
     }
-    char lbuf[80];
-    snprintf(lbuf, sizeof(lbuf), "7-Seiten-Manifest gesendet (%d Bytes, %d Chunks)", total_len, total_chunks);
-    log_lin_debug("MANIFEST", lbuf);
 }
 
+inline void send_nav_chunks() {
+    send_json_chunked("NAV", nullptr, truma_pages::NAV_JSON);
+    log_lin_debug("ESPNOW", "Karussell-Navigation (NAV) an Master gesendet");
+}
 
-
-
+inline void send_page_chunks(const char* page_id) {
+    const char* pg = truma_pages::get_page_json(page_id);
+    send_json_chunked("PAGE", page_id ? page_id : "heizung", pg);
+    char lbuf[64];
+    snprintf(lbuf, sizeof(lbuf), "Seite '%s' (PAGE) an Master gesendet", page_id ? page_id : "heizung");
+    log_lin_debug("ESPNOW", lbuf);
+}
 
 
 
@@ -497,9 +450,13 @@ inline void apply_command(const char* key, const char* val) {
             log_lin_debug("CFG", "Timer vom Master aktualisiert");
         }
     }
-    else if (strcasecmp(key, "get_manifest") == 0) {
-        send_manifest_chunks();
-    }
+  else if (strcasecmp(key, "get_nav") == 0 || strcasecmp(key, "get_manifest") == 0) {
+      send_nav_chunks();
+  }
+  else if (strcasecmp(key, "get_page") == 0) {
+      send_page_chunks(val);
+  }
+
     else if (strcasecmp(key, "reset_pair") == 0) {
         clear_pairing_nvs();
     }
@@ -689,7 +646,7 @@ inline void send_telemetry_to_master() {
     char payload[248];
     snprintf(payload, sizeof(payload),
              "NODE:STAT;%s;%.1f;%.1f;%.1f;%d;%d;%d;%d;%d;%d;%d;%d;%s;%s;%s;"
-             "%d,%d,%d,%d,%.1f;%d,%d,%d,%d,%.1f,%d,%d;;",
+             "%d,%d,%d,%d,%.1f;%d,%d,%d,%d,%.1f,%d,%d;%.1f,%.1f,%d,%d;;",
              node_tag,
              get_room_ist(),
              get_water_ist(),
@@ -711,7 +668,11 @@ inline void send_telemetry_to_master() {
              id(timer_start).hour, id(timer_start).minute,
              id(timer_stop).hour, id(timer_stop).minute,
              id(timer_room_temperature).state,
-             tf_idx, tw_idx);
+             tf_idx, tw_idx,
+             ui_abw_temp,
+             ui_bst_temp,
+             ui_bst_min,
+             id(cp_plus_connected).state ? 1 : 0);
 
     send_espnow_raw(payload, false);
 }
@@ -771,7 +732,7 @@ static void on_espnow_recv(const esp_now_recv_info_t* recv_info, const uint8_t* 
             master_online = true;
             last_master_rx_ms = millis();
             log_lin_debug("PAIR", "PIN-Hash & Master-MAC verifiziert! Master dauerhaft gekoppelt");
-            send_manifest_chunks();
+            send_nav_chunks();
             send_telemetry_to_master();
         } else {
             log_lin_debug("PAIR", "PAIR_ACK abgelehnt (ungueltiger PIN-Hash)");
@@ -834,8 +795,8 @@ static void on_espnow_recv(const esp_now_recv_info_t* recv_info, const uint8_t* 
             }
         }
     }
-    else if (strncmp(msg, "ALL:GET_MANIFEST", 16) == 0) {
-        send_manifest_chunks();
+    else if (strncmp(msg, "ALL:GET_NAV", 11) == 0 || strncmp(msg, "ALL:GET_MANIFEST", 16) == 0) {
+        send_nav_chunks();
     }
 }
 
