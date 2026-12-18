@@ -1,0 +1,50 @@
+{
+  "id": "sys3",
+  "header": "SYSTEM 3 - FUNK & FLASH-PARTITIONEN",
+  "badge": "MASTER: OFFLINE",
+  "left": [
+    {
+      "type": "note",
+      "span": 2,
+      "text": ""
+    },
+    {
+      "type": "info_box",
+      "span": 4,
+      "title": "AKTIVE FUNK- & NETZWERK-STUFE",
+      "rows": [
+        { "k": "Kaskaden-Stufe:", "bind": "sys_stage" },
+        { "k": "WLAN-Netzwerk:", "bind": "sys_wifi_name" },
+        { "k": "Aktuelle IP:", "bind": "sys_ip" }
+      ]
+    },
+    {
+      "type": "info_action",
+      "span": 4,
+      "title": "MASTER ↔ SLAVE KOMMUNIKATION",
+      "rows": [
+        { "k": "ESP-NOW Master:", "bind": "sys_espnow_state", "color": "red" },
+        { "k": "Soll-Temp / Hauptschalter:", "bind": "sys_master_vals" }
+      ],
+      "btn_text": "STATUS AN MASTER SENDEN",
+      "cmd": "SEND_MASTER_STATUS"
+    }
+  ],
+  "right": [
+    {
+      "type": "partition_box",
+      "span": 10,
+      "title": "FLASH-PARTITIONEN & BOOT-AUSWAHL",
+      "bind_active": "active_part",
+      "rows": [
+        { "k": "Aktiv gebootet:", "bind": "active_part_lbl", "color": "green" },
+        { "k": "Recovery (factory):", "bind": "part_factory" },
+        { "k": "OTA Slot 1 (ota_0):", "bind": "part_ota0" },
+        { "k": "OTA Slot 2 (ota_1):", "bind": "part_ota1" }
+      ],
+      "options": ["RECOVERY", "OTA 0", "OTA 1"]
+    }
+  ]
+}
+
+

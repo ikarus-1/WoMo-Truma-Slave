@@ -1,0 +1,49 @@
+{
+  "id": "timer",
+  "header": "TRUMA - ZEITSCHALTUHR",
+  "badge": "NVS-FLASH",
+  "left": [
+    {
+      "type": "toggle_btn",
+      "span": 3,
+      "text_on": "TIMER IST: EIN",
+      "text_off": "TIMER IST: AUS",
+      "bind": "sw_6"
+    },
+    {
+      "type": "time_pair",
+      "span": 7,
+      "title": "STARTZEIT & STOPPZEIT",
+      "items": [
+        { "label": "START", "bind": "str_2" },
+        { "label": "STOPP", "bind": "str_3" }
+      ]
+    }
+  ],
+  "right": [
+    {
+      "type": "stepper",
+      "span": 3,
+      "title": "TIMER RAUMTEMPERATUR",
+      "bind": "soll_4",
+      "unit": "°C",
+      "min": 5,
+      "max": 30,
+      "step": 0.5
+    },
+    {
+      "type": "mode_row",
+      "span": 3,
+      "title": "TIMER HEIZMODUS (GEBLÄSE)",
+      "bind": "mode_5",
+      "options": ["ECO", "HIGH", "BOOST"]
+    },
+    {
+      "type": "mode_row",
+      "span": 4,
+      "title": "TIMER WARMWASSER-MODUS",
+      "bind": "mode_4",
+      "options": ["OFF", "ECO", "HIGH", "BOOST"]
+    }
+  ]
+}

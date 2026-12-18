@@ -1,0 +1,44 @@
+{
+  "id": "sys1",
+  "header": "SYSTEM 1 - DIAGNOSE",
+  "badge": "LIN: VERBUNDEN",
+  "left": [
+    {
+      "type": "info_box",
+      "span": 4,
+      "title": "TRUMA FEHLERSTATUS",
+      "rows": [
+        { "k": "Operating Status", "bind": "status_txt" },
+        { "k": "Fehlercode", "bind": "err" },
+        { "k": "LIN-Bus RX Status", "val": "AKTIV (19200 Baud)" }
+      ]
+    },
+    {
+      "type": "info_box",
+      "span": 3,
+      "title": "HARDWARE-KONFIGURATION",
+      "rows": [
+        { "k": "Ziel-MCU", "bind": "sys_mcu" },
+        { "k": "Schnittstelle", "bind": "sys_uart" }
+      ]
+    },
+    {
+      "type": "info_box",
+      "span": 3,
+      "title": "WLAN-VERBINDUNG",
+      "rows": [
+        { "k": "Aktives WLAN", "bind": "sys_wifi" },
+        { "k": "IP-Adresse", "bind": "sys_ip" }
+      ]
+    }
+  ],
+  "right": [
+    {
+      "type": "clock_box",
+      "span": 10,
+      "title": "SYSTEMZEIT (SNTP / EUROPE-BERLIN)",
+      "text": "UHRZEIT JETZT AN CP PLUS SENDEN"
+    }
+  ]
+}
+

@@ -1,0 +1,30 @@
+{
+  "id": "wasser",
+  "header": "TRUMA - WARMWASSER",
+  "badge": "LIN: VERBUNDEN",
+  "left": [
+    {
+      "type": "ist_value",
+      "span": 7,
+      "title": "WASSERTEMPERATUR AKTUELL",
+      "bind": "ist_1",
+      "unit": "°C",
+      "sub": "BOILER IST-TEMPERATUR"
+    },
+    {
+      "type": "note",
+      "span": 3,
+      "title": "HINWEIS BETRIEBSART",
+      "text": "ECO (40 °C) für Handwäsche, HIGH (60 °C) für Duschen. BOOST heizt den Boiler einmalig mit Vorrang auf 80 °C auf."
+    }
+  ],
+  "right": [
+    {
+      "type": "mode_grid",
+      "span": 10,
+      "title": "WARMWASSER BETRIEBSMODUS",
+      "bind": "mode_1",
+      "options": ["AUS", "ECO (40 °C)", "HIGH (60 °C)", "BOOST (80 °C)"]
+    }
+  ]
+}

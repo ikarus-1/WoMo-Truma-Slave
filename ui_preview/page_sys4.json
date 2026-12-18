@@ -1,0 +1,37 @@
+{
+  "id": "sys4",
+  "header": "SYSTEM 4 - DIAGNOSE & LIN-PROTOKOLL",
+  "badge": "LIVE-LOG",
+  "left": [
+    {
+      "type": "toggle_btn",
+      "span": 2,
+      "text_on": "LOG-AUFZEICHNUNG: EIN",
+      "text_off": "LOG-AUFZEICHNUNG: AUS",
+      "bind": "sw_5"
+    },
+    {
+      "type": "action_btn",
+      "span": 2,
+      "text": "LOG-ANZEIGE LÖSCHEN",
+      "cmd": "CLEAR_LOG"
+    },
+    {
+      "type": "info_box",
+      "span": 6,
+      "title": "LIN-BUS STATISTIK & FEHLERSPEICHER",
+      "rows": [
+        { "k": "Bus-Metriken", "bind": "lin_stats" },
+        { "k": "Baudrate", "val": "19200 bps (LIN 2.x)" },
+        { "k": "Letzter Alarm", "val": "Kein Fehler gespeichert" }
+      ]
+    }
+  ],
+  "right": [
+    {
+      "type": "log_view",
+      "span": 10,
+      "title": "LIVE-PROTOKOLL (LIN-BUS / SYSTEM)"
+    }
+  ]
+}

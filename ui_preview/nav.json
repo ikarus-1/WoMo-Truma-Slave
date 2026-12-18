@@ -1,0 +1,14 @@
+{
+  "modul": "TRUMA",
+  "titel": "TRUMA HEIZUNG",
+  "tabs": [
+    { "id": "heizung", "label": "HEIZUNG" },
+    { "id": "wasser",  "label": "WASSER" },
+    { "id": "nacht",   "label": "NACHT" },
+    { "id": "timer",   "label": "TIMER" },
+    { "id": "sys1",    "label": "SYSTEM 1" },
+    { "id": "sys2",    "label": "SYSTEM 2" },
+    { "id": "sys3",    "label": "SYSTEM 3" },
+    { "id": "sys4",    "label": "SYSTEM 4" }
+  ]
+}

@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WoMo-UI Preview (1024x600)</title>
+
+
+
+<style>
+  :root {
+    --bg: #000000;
+    --card: #000000;
+    --card-border: #ffffff;
+    --green: #00e600;
+    --green-bg: #063b06;
+    --red: #ff3333;
+    --red-bg: #3b0606;
+    --text: #ffffff;
+    --muted: #cccccc;
+    --btn: #222222;
+    --btn-border: #ffffff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; font-family: 'Segoe UI', Arial, sans-serif; }
+  body { background: #111; display: flex; justify-content: center; align-items: center; min-height: 100vh; color: var(--text); }
+
+  /* Exakt 1024x600 Display-Rahmen */
+  #screen {
+    width: 1024px; height: 600px; background: var(--bg);
+    border: 2px solid #888; display: flex; flex-direction: column; overflow: hidden;
+  }
+
+  /* Zone 1: Inhaltsfläche (510px) */
+  #zone1 {
+    height: 510px; padding: 6px 8px 4px 8px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  #page-header {
+    height: 36px; background: var(--bg); border: 1px solid var(--card-border);
+    border-radius: 3px; padding: 0 10px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  #hdr-title { font-size: 17px; font-weight: 700; color: #ffffff; }
+  #hdr-badge {
+    font-size: 13px; font-weight: 700; padding: 2px 10px; border-radius: 3px;
+    background: transparent; color: var(--green); border: 1px solid var(--green);
+  }
+  #hdr-badge.warn { color: var(--red); border-color: var(--red); }
+
+  /* 2 Spalten mit exakt 10 Zeilen-Raster */
+  #columns {
+    flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; min-height: 0;
+  }
+  .col-grid {
+    display: grid; grid-template-rows: repeat(10, 1fr); gap: 6px; height: 100%; min-height: 0;
+  }
+
+  /* Karten-Grundstil (Reines Schwarz + scharfer Kontrast) */
+  .card {
+    background: var(--card); border: 1px solid var(--card-border); border-radius: 3px;
+    padding: 6px 10px; display: flex; flex-direction: column; justify-content: space-between;
+    overflow: hidden; min-height: 0;
+  }
+  .card-title {
+    font-size: 12px; font-weight: 700; color: #ffffff;
+    letter-spacing: 0.4px; text-transform: uppercase;
+    border-bottom: 1px solid #333333; padding-bottom: 4px; margin-bottom: 4px;
+  }
+
+  /* Buttons & Steuerelemente */
+  .btn {
+    background: var(--btn); color: #ffffff; border: 1px solid var(--btn-border);
+    border-radius: 3px; font-weight: 700; font-size: 14px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; padding: 4px 8px;
+    transition: 0.08s;
+  }
+  .btn:active { background: #2a2a2a; }
+  .btn.active-green { background: var(--green-bg); border: 2px solid var(--green); color: #ffffff; }
+  .btn.active-red { background: var(--red-bg); border: 2px solid var(--red); color: #ffffff; }
+  .btn-full { width: 100%; height: 100%; }
+
+  /* Spezifische Karten-Layouts */
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; height: 100%; }
+  .ist-box { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; }
+  .ist-val { font-size: 48px; font-weight: 800; line-height: 1.05; color: #ffffff; }
+  .ist-sub { font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 4px; order: -1; }
+
+  .stepper-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: 1; }
+  .stepper-btn { width: 56px; height: 100%; max-height: 46px; font-size: 24px; background: #1c1c1c; }
+  .stepper-val { font-size: 30px; font-weight: 800; text-align: center; flex: 1; color: #ffffff; }
+
+  .mode-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; flex: 1; margin-top: 4px; }
+  .mode-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; flex: 1; margin-top: 4px; }
+  .mode-grid-2x2 { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 8px; flex: 1; margin-top: 4px; }
+
+  .kv-list { display: flex; flex-direction: column; gap: 4px; font-size: 13px; flex: 1; justify-content: center; }
+  .kv-row { display: flex; justify-content: space-between; border-bottom: 1px solid #333; padding-bottom: 3px; }
+  .kv-k { color: var(--muted); }
+  .kv-v { font-weight: 700; color: #ffffff; }
+
+  .note-txt { font-size: 13px; color: #e2e8f0; line-height: 1.35; margin: auto 0; }
+  .clock-big { font-size: 58px; font-weight: 800; text-align: center; letter-spacing: 2px; margin: auto 0; color: var(--green); }
+
+  .log-box {
+    background: #000000; border: 1px solid #444; border-radius: 3px; padding: 6px;
+    font-family: Consolas, monospace; font-size: 12px; color: #00ff55;
+    flex: 1; overflow-y: auto; line-height: 1.45; margin-top: 4px;
+  }
+
+  /* Zone 2: Nav-Dock / Karussell (90px - Original Look mit grünem Unterstrich) */
+  #zone2 {
+    height: 90px; background: #000000; border-top: 2px solid #777;
+    padding: 6px 8px; display: grid;
+    grid-template-columns: 86px 46px repeat(6, 1fr) 46px; gap: 6px;
+  }
+  .nav-btn {
+    background: #141414; border: 1px solid #8c8c8c; border-radius: 3px;
+    color: #ffffff; font-weight: 700; font-size: 13px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  }
+  .nav-btn.home { background: #4a4a4a; border-color: #b0b0b0; color: #ffffff; }
+  .nav-btn.active { border: 1px solid #ffffff; border-bottom: 4px solid var(--green); color: #ffffff; background: #0d1a10; }
+  .nav-btn.empty { opacity: 0.2; pointer-events: none; }
+  .dot-live {
+    width: 10px; height: 10px; border-radius: 50%; display: inline-block;
+    margin-right: 8px; background: var(--green); box-shadow: 0 0 6px var(--green);
+    animation: pulse-dot 1.4s infinite ease-in-out;
+  }
+  .dot-live.off {
+    background: var(--red); box-shadow: 0 0 6px var(--red);
+  }
+  @keyframes pulse-dot {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.25; transform: scale(0.85); }
+  }
+
+</style>
+
+
+
+</head>
+<body>
+<div id="screen">
+  <div id="zone1">
+    <div id="page-header">
+      <div id="hdr-title">LADE...</div>
+      <div id="hdr-badge">ONLINE</div>
+    </div>
+    <div id="columns">
+      <div id="col-left" class="col-grid"></div>
+      <div id="col-right" class="col-grid"></div>
+    </div>
+  </div>
+  <div id="zone2"></div>
+</div>
+<script src="renderer.js"></script>
+</body>
+</html>

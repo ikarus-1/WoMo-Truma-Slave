@@ -1,0 +1,74 @@
+{
+  "id": "sys2",
+  "header": "SYSTEM 2 - EINSTELLUNGEN & SYSTEM",
+  "badge": "REV 02.11.00",
+  "left": [
+    {
+      "type": "stepper",
+      "span": 2,
+      "title": "ABWESENHEITS-TEMPERATUR",
+      "bind": "soll_2",
+      "unit": "°C",
+      "min": 5,
+      "max": 30,
+      "step": 0.5
+    },
+    {
+      "type": "stepper",
+      "span": 2,
+      "title": "HEIZ-BOOST TEMPERATUR",
+      "bind": "soll_3",
+      "unit": "°C",
+      "min": 15,
+      "max": 30,
+      "step": 0.5
+    },
+    {
+      "type": "stepper",
+      "span": 2,
+      "title": "HEIZ-BOOST DAUER (MINUTEN)",
+      "bind": "ist_4",
+      "unit": "Min.",
+      "decimals": 0,
+      "min": 5,
+      "max": 120,
+      "step": 5
+    },
+    {
+      "type": "ota_box",
+      "span": 4,
+      "title": "OTA FIRMWARE-UPDATE (.BIN)"
+    }
+  ],
+  "right": [
+    {
+      "type": "action_btn",
+      "span": 2,
+      "title": "TELEGRAM ALARM-BOT",
+      "text": "TELEGRAM SAMMELTEST SENDEN",
+      "cmd": "TELEGRAM_TEST"
+    },
+    {
+      "type": "action_btn",
+      "span": 2,
+      "title": "DIAGNOSE / LIN-PROTOKOLL",
+      "text": "LIVE-PROTOKOLL ÖFFNEN (SYSTEM 4)",
+      "goto": "sys4"
+    },
+    {
+      "type": "action_btn",
+      "span": 2,
+      "title": "WERKSEINSTELLUNGEN (CONFIG)",
+      "text": "DEFAULTS AUS CONFIG LADEN",
+      "cmd": "LOAD_DEFAULTS"
+    },
+    {
+      "type": "action_btn",
+      "span": 4,
+      "title": "SYSTEMSTEUERUNG",
+      "text": "ESP32-S3 NEUSTART AUSLÖSEN",
+      "cmd": "REBOOT",
+      "danger": true
+    }
+  ]
+}
