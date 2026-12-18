@@ -18,6 +18,8 @@
 
 #include "secrets.h"
 #include "slave_web_html.h"
+#include "truma_pages.h"
+#include "slave_web_json.h"
 
 namespace truma_bridge {
 
@@ -1145,16 +1147,51 @@ static esp_err_t handle_api_log_txt(httpd_req_t* req) {
     return ESP_OK;
 }
 
+
+static esp_err_t handle_json_ui(httpd_req_t* req) {
+    std::string html = build_slave_json_html();
+    std::string ssid = "ESPHome-Slave";
+    wifi_ap_record_t ap_info;
+    if (esp_wifi_sta_get_ap_info(&ap_info) == ESP_OK && ap_info.ssid[0] != 0) {
+        ssid = (const char*)ap_info.ssid;
+    }
+    const std::string marker = "<!-- INJECT_SSID -->";
+    size_t pos = html.find(marker);
+    if (pos != std::string::npos) html.replace(pos, marker.length(), ssid);
+    httpd_resp_set_type(req, "text/html; charset=utf-8");
+    httpd_resp_send(req, html.c_str(), html.size());
+    return ESP_OK;
+}
+
+static esp_err_t handle_api_nav(httpd_req_t* req) {
+    httpd_resp_set_type(req, "application/json; charset=utf-8");
+    httpd_resp_send(req, truma_pages::NAV_JSON, strlen(truma_pages::NAV_JSON));
+    return ESP_OK;
+}
+
+static esp_err_t handle_api_page(httpd_req_t* req) {
+    char query[64] = {0};
+    char id[24] = "heizung";
+    if (httpd_req_get_url_query_str(req, query, sizeof(query)) == ESP_OK) {
+        httpd_query_key_value(query, "id", id, sizeof(id));
+    }
+    const char* pg = truma_pages::get_page_json(id);
+    httpd_resp_set_type(req, "application/json; charset=utf-8");
+    httpd_resp_send(req, pg, strlen(pg));
+    return ESP_OK;
+}
+
+
 inline void start_webserver() {
     if (ws_server != nullptr) return;
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
     config.server_port = 80;
     config.ctrl_port = 32769;
-    config.max_uri_handlers = 10;
+    config.max_uri_handlers = 12;
     config.stack_size = 8192;
 
     if (httpd_start(&ws_server, &config) == ESP_OK) {
-        httpd_uri_t u_root   = { .uri = "/",             .method = HTTP_GET,  .handler = handle_root,        .user_ctx = nullptr };
+        httpd_uri_t u_root   = { .uri = "/",             .method = HTTP_GET,  .handler = handle_json_ui,     .user_ctx = nullptr };
         httpd_uri_t u_ws     = { .uri = "/ws",           .method = HTTP_GET,  .handler = handle_ws,          .user_ctx = nullptr, .is_websocket = true };
         httpd_uri_t u_status = { .uri = "/api/status",   .method = HTTP_GET,  .handler = handle_api_status,  .user_ctx = nullptr };
         httpd_uri_t u_cmd    = { .uri = "/api/cmd",      .method = HTTP_POST, .handler = handle_api_cmd,     .user_ctx = nullptr };
@@ -1166,6 +1203,12 @@ inline void start_webserver() {
         httpd_register_uri_handler(ws_server, &u_cmd);
         httpd_register_uri_handler(ws_server, &u_log);
         httpd_register_uri_handler(ws_server, &u_ota);
+        httpd_uri_t u_json_ui  = { .uri = "/json",      .method = HTTP_GET, .handler = handle_json_ui,  .user_ctx = nullptr };
+        httpd_uri_t u_api_nav  = { .uri = "/api/nav",   .method = HTTP_GET, .handler = handle_api_nav,  .user_ctx = nullptr };
+        httpd_uri_t u_api_page = { .uri = "/api/page",  .method = HTTP_GET, .handler = handle_api_page, .user_ctx = nullptr };
+        httpd_register_uri_handler(ws_server, &u_json_ui);
+        httpd_register_uri_handler(ws_server, &u_api_nav);
+        httpd_register_uri_handler(ws_server, &u_api_page);
         ESP_LOGI(TAG, "Truma-Slave Webserver (WS + HTTP API) auf Port 80 aktiv!");
     }
 }
